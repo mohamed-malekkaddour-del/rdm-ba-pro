@@ -328,7 +328,7 @@ def barre_laterale(pages: list[str]):
         zone_note = st.container()
         st.markdown('<div class="sb-titre">Contact & support</div>', unsafe_allow_html=True)
         st.markdown(f'<div class="sb-contact">Signaler un bug ou une erreur de calcul :<br>'
-                    f'<a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a></div>', unsafe_allow_html=True)
+                    f'<a href="mailto:{CONTACT_EMAIL}" target="_top">{CONTACT_EMAIL}</a></div>', unsafe_allow_html=True)
     return choix, zone_note
 
 
@@ -376,5 +376,5 @@ def pied_de_page():
     st.markdown(
         f'<div class="pied"><span><b>{APP_NOM}</b> v{APP_VERSION} — Outil d\'aide au calcul ; les résultats '
         f'doivent être vérifiés par un ingénieur qualifié.</span>'
-        f'<span>Contact / signalement : <a href="mailto:{CONTACT_EMAIL}">{CONTACT_EMAIL}</a></span></div>',
+        f'<span>Contact / signalement : <a href="mailto:{CONTACT_EMAIL}" target="_top">{CONTACT_EMAIL}</a></span></div>',
         unsafe_allow_html=True)
