@@ -80,9 +80,14 @@ def _plan_html(R: ba.ResultatCadres) -> str:
 
 
 def page():
-    ui.titre_module("Module 2 · Béton armé", "Armatures transversales — cadres et étriers",
-                    "Espacement initial, conditions réglementaires, répartition de Caquot ou parasismique "
-                    "(RPA 99/2003, EC8), plan de ferraillage et métré.")
+    ui.hero("Module 2 · Béton armé", "Armatures transversales — cadres et étriers",
+            "Espacement initial, conditions réglementaires, répartition de Caquot ou parasismique "
+            "(RPA 99/2003, EC8), plan de ferraillage et métré.",
+            [("Données et résultats", "sec-1"), ("Plans", "sec-2"), ("Justifications", "sec-3"),
+             ("Note de calcul", "sec-note")])
+    ui.section(1, "Données et résultats principaux",
+               "Les résultats sont recalculés instantanément à chaque modification des données.",
+               "sec-1", separateur=False)
     col_in, col_out = st.columns([1, 1.75], gap="medium")
     with col_in:
         D = _saisie()
@@ -90,6 +95,7 @@ def page():
         R = ba.calculer_cadres(D)
     except ValueError as e:
         col_out.error(str(e))
+        ui.section_note_globale(2)
         return
     bael = D.norme == ba.NORME_BAEL
     with col_out:
@@ -113,6 +119,9 @@ def page():
                                       "Espacement (cm)": round(g.espacement, 1),
                                       "1er cadre du groupe à (cm)": round(g.x_debut, 1)} for g in R.groupes_demi]))
 
+    ui.section(2, "Plan de ferraillage",
+               "Élévation, coupe transversale et contrôle de l'espacement disposé par rapport à l'espacement requis.",
+               "sec-2")
     with st.container(border=True):
         ui.panneau_titre("Plan de ferraillage — élévation")
         st.caption("Survolez ou touchez un cadre pour lire sa position exacte et l'espacement.")
@@ -128,6 +137,9 @@ def page():
             st.caption("Hypothèse : charge uniforme, V(x) = V_u·(1 − 2x/L).")
             ui.graphique(gr.fig_espacements(R, ba.espacement_requis), key="fig_esp")
 
+    ui.section(3, "Justifications et métré",
+               "Vérifications réglementaires, calcul détaillé étape par étape, métré d'acier et positions.",
+               "sec-3")
     t1, t2, t3, t4 = st.tabs(["Vérifications", "Calcul détaillé", "Métré", "Positions des cadres"])
     with t1:
         ui.verifications(R.verifications)
@@ -147,3 +159,4 @@ def page():
                                               for i in range(1, R.n_total)],
             "Zone": R.zones}), hauteur=320)
     ui.enregistrer(cs.rapport_cadres(R))
+    ui.section_note_globale(4)

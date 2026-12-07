@@ -28,17 +28,22 @@ MATERIAUX = {
 
 
 def page():
-    ui.titre_module("Module 1 · Résistance des matériaux", "Calculateur RDM",
-                    "Propriétés géométriques des sections, analyse des poutres isostatiques (V, M, flèche) "
-                    "et flambement d'Euler des poteaux.")
-    t1, t2, t3 = st.tabs([":material/crop_square: Sections", ":material/straighten: Poutres",
-                          ":material/view_column: Flambement"])
-    with t1:
-        onglet_sections()
-    with t2:
-        onglet_poutres()
-    with t3:
-        onglet_flambement()
+    ui.hero("Module 1 · Résistance des matériaux", "Calculateur RDM",
+            "Propriétés géométriques des sections, analyse des poutres isostatiques (V, M, flèche) "
+            "et flambement d'Euler des poteaux.",
+            [("Sections", "sec-1"), ("Poutres", "sec-2"), ("Flambement", "sec-3"), ("Note de calcul", "sec-note")])
+    ui.section(1, "Caractéristiques des sections",
+               "Sections rectangulaire, circulaire, en T et en I : A, G, I<sub>x</sub>, I<sub>y</sub>, W, i.",
+               "sec-1", separateur=False)
+    onglet_sections()
+    ui.section(2, "Poutres isostatiques",
+               "Réactions d'appui, diagrammes V(x) et M(x), déformée et flèche maximale avec les équations "
+               "par tronçon.", "sec-2")
+    onglet_poutres()
+    ui.section(3, "Flambement d'Euler",
+               "Charge critique, élancement et contrainte critique selon les conditions d'appui.", "sec-3")
+    onglet_flambement()
+    ui.section_note_globale(4)
 
 
 def _defauts():

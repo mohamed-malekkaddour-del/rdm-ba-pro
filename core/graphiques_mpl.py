@@ -20,7 +20,14 @@ import numpy as np  # noqa: E402
 from matplotlib.patches import Circle, Rectangle  # noqa: E402
 from matplotlib.ticker import AutoMinorLocator  # noqa: E402
 
-from core.theme import C_ACIER, C_CADRE, C_CRITIQUE, C_F, C_M, C_V  # noqa: E402
+# Couleurs propres au PDF (sombres et saturées, lisibles à l'impression),
+# volontairement indépendantes des couleurs de l'interface écran.
+C_V = "#0B3C8C"             # effort tranchant : bleu foncé
+C_M = "#A93226"             # moment fléchissant : rouge brique
+C_F = "#1D6B3A"             # déformée : vert foncé
+C_ACIER = "#111827"
+C_CADRE = "#0B3C8C"
+C_CRITIQUE = "#C0571A"
 
 DPI = 220
 NOIR = "#000000"

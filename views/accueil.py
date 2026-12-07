@@ -21,26 +21,28 @@ MODULES = [
 
 
 def page():
-    ui.titre_module("Tableau de bord", "Suite de calcul RDM & Béton armé",
-                    "Outil d'aide au calcul pour ingénieurs, techniciens et étudiants en génie civil.")
+    ui.hero("Tableau de bord · BAEL 91 rév. 99 · Eurocode 2", "Suite de calcul RDM &amp; Béton armé",
+            "Outil d'aide au calcul pour ingénieurs, techniciens et étudiants en génie civil.",
+            [("Modules", "sec-1"), ("Mode opératoire", "sec-2")])
+    ui.section(1, "Modules de calcul", "Trois modules accessibles depuis la barre de navigation en haut de page.",
+               "sec-1", separateur=False)
     cols = st.columns(3, gap="medium")
     for col, (num, titre, texte) in zip(cols, MODULES):
         with col:
             with st.container(border=True):
-                st.markdown(f"<div class='panneau-titre'>{num}</div><div style='font-weight:700;color:#1B365D;"
-                            f"font-size:1.05rem;margin-bottom:.35rem'>{titre}</div>"
-                            f"<div style='font-size:.9rem;color:#4B5563;line-height:1.5'>{texte}</div>",
+                st.markdown(f"<div class='mod-card'><div class='n'>{num}</div><h3>{titre}</h3><p>{texte}</p></div>",
                             unsafe_allow_html=True)
+    ui.section(2, "Mode opératoire", "De la saisie des données à la note de calcul PDF.", "sec-2")
     c1, c2 = st.columns([1.3, 1], gap="medium")
     with c1:
         with st.container(border=True):
             ui.panneau_titre("Mode opératoire")
             st.markdown(
-                "1. Choisissez un module dans le **menu latéral** (sur mobile : bouton **›** en haut à gauche).\n"
+                "1. Choisissez un module dans la **barre de navigation** en haut de page.\n"
                 "2. Saisissez les données : les résultats sont recalculés **instantanément**.\n"
                 "3. Consultez le **calcul détaillé** (équations étape par étape) et les vérifications.\n"
                 "4. Chaque module calculé est **mémorisé automatiquement** pour la note de calcul.\n"
-                "5. Renseignez l'identification du projet puis cliquez sur "
+                "5. En bas de chaque page de calcul, renseignez l'identification du projet puis cliquez sur "
                 "**« Générer la Note de Calcul Globale (PDF) »**.")
     with c2:
         with st.container(border=True):

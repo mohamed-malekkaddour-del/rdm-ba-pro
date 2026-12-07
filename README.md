@@ -34,7 +34,7 @@ rdm-ba-pro/
 │   ├── constructeurs.py      # Résultats d'un module -> chapitre de note
 │   └── pdf_export.py         # Note de calcul globale unique (fpdf2) : garde, sommaire, chapitres
 └── views/                    # Interface Streamlit
-    ├── ui.py                 # CSS responsive, en-tête, cartes, barre latérale, note globale (session_state)
+    ├── ui.py                 # CSS responsive, navigation, hero, sections, cartes, note globale
     ├── accueil.py            # Tableau de bord
     ├── rdm.py                # Module 1 : Sections / Poutres / Flambement
     ├── beton_arme.py         # Module 2 : Cadres et étriers
@@ -44,9 +44,9 @@ rdm-ba-pro/
 ## Note de calcul globale
 
 Chaque module calculé est **mémorisé automatiquement** dans `st.session_state`.
-Le menu latéral liste les modules mémorisés (cases à cocher pour les inclure ou non),
-l'identification du projet, et le bouton **« Générer la Note de Calcul Globale (PDF) »**
-(également présent en bas de chaque page de calcul). Le PDF contient : page de garde
+La section « Note de calcul globale », en bas de chaque page de calcul, liste les modules
+mémorisés (cases à cocher pour les inclure ou non), l'identification du projet et le bouton
+**« Générer la Note de Calcul Globale (PDF) »**. Le PDF contient : page de garde
 (projet, date, normes, contact), sommaire paginé et cliquable, un chapitre par module
 (hypothèses, calcul détaillé, synthèse, vérifications, schémas) et un pied de page numéroté.
 

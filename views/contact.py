@@ -53,11 +53,15 @@ def _bouton_lien(texte: str, url: str, principal: bool = False) -> str:
     """Lien HTML stylé en bouton. target=_top : le lien mailto s'ouvre depuis la page
     principale et non depuis le cadre intégré (sinon certains navigateurs l'ignorent)."""
     cible = "_top" if url.startswith("mailto:") else "_blank"
-    fond, couleur = ("#1B365D", "#FFFFFF") if principal else ("#FFFFFF", "#1B365D")
+    if principal:
+        style = ("background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:0;"
+                 "box-shadow:0 12px 24px -10px rgba(99,102,241,.7);")
+    else:
+        style = "background:#fff;color:#4338ca;border:1px solid #e0e7ff;box-shadow:0 4px 14px -8px rgba(67,56,202,.45);"
     return (f'<a href="{html.escape(url, quote=True)}" target="{cible}" rel="noopener noreferrer" '
             f'style="display:flex;align-items:center;justify-content:center;min-height:46px;padding:.5rem 1rem;'
-            f'border:1px solid #1B365D;border-radius:3px;background:{fond};color:{couleur};font-weight:600;'
-            f'text-decoration:none;text-align:center;margin-bottom:.5rem">{html.escape(texte)}</a>')
+            f'border-radius:14px;{style}font-weight:700;text-decoration:none;text-align:center;'
+            f'margin-bottom:.5rem">{html.escape(texte)}</a>')
 
 
 def _afficher_envoi(sujet: str, corps: str):
@@ -81,8 +85,12 @@ def _afficher_envoi(sujet: str, corps: str):
 
 
 def page():
-    ui.titre_module("Module 3 · Support", "Contact / Signaler un bug",
-                    "Signalez une erreur de calcul, un bug technique ou proposez une amélioration.")
+    ui.hero("Module 3 · Support", "Contact / Signaler un bug",
+            "Signalez une erreur de calcul, un bug technique ou proposez une amélioration.",
+            [(ui.CONTACT_EMAIL, "")])
+    ui.section(1, "Formulaire de signalement",
+               "Le formulaire prépare un email pré-rempli : application de messagerie, Gmail, Outlook.com "
+               "ou copier-coller.", "sec-1", separateur=False)
     col_f, col_i = st.columns([1.7, 1], gap="medium")
     with col_f:
         with st.container(border=True):

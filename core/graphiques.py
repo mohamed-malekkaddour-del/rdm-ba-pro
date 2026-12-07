@@ -16,15 +16,15 @@ from plotly.subplots import make_subplots
 from core.theme import (ACCENT, C_ACIER, C_CADRE, C_CRITIQUE, C_F, C_M, C_V, GRILLE_MAJ, GRILLE_MIN,
                         PRIMAIRE, TEXTE, TEXTE_2, rgba)
 
-POLICE = "Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
+POLICE = "Inter, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif"
 C_BETON_BORD = "#374151"
 C_HACHURE = "#6B7280"
 
 
 def _axes_millimetres(fig: go.Figure, **sel):
     """Grille millimétrée : traits principaux + 5 subdivisions, cadre noir."""
-    commun = dict(showgrid=True, gridcolor=GRILLE_MAJ, gridwidth=1, showline=True, linecolor="#111827",
-                  linewidth=1, mirror=True, ticks="outside", tickcolor="#111827", ticklen=4,
+    commun = dict(showgrid=True, gridcolor=GRILLE_MAJ, gridwidth=1, showline=True, linecolor="#CBD5E1",
+                  linewidth=1, mirror=False, ticks="outside", tickcolor="#CBD5E1", ticklen=4,
                   minor=dict(showgrid=True, gridcolor=GRILLE_MIN, gridwidth=0.5, nticks=5),
                   zeroline=False, tickfont=dict(color=TEXTE, size=11),
                   title_font=dict(color=TEXTE, size=12))
@@ -40,7 +40,7 @@ def _layout(fig: go.Figure, hauteur: int = 420, millimetre: bool = True) -> go.F
         plot_bgcolor="white",
         font=dict(family=POLICE, size=12, color=TEXTE),
         hovermode="x unified",
-        hoverlabel=dict(bgcolor="white", bordercolor=PRIMAIRE, font=dict(color=TEXTE)),
+        hoverlabel=dict(bgcolor="white", bordercolor=PRIMAIRE, font=dict(color=TEXTE, family=POLICE)),
         legend=dict(orientation="h", yanchor="bottom", y=1.01, x=0, font=dict(size=11)),
         autosize=True,
     )
@@ -159,10 +159,10 @@ def fig_diagrammes(res) -> go.Figure:
         rng = [lo - pad, hi + pad]
         # Convention RDM : M et f positifs tracés vers le bas
         fig.update_yaxes(range=rng[::-1] if row > 1 else rng, autorange=False, row=row, col=1,
-                         zeroline=True, zerolinecolor="#111827", zerolinewidth=1)
+                         zeroline=True, zerolinecolor="#1E1B4B", zerolinewidth=1.2)
     fig.update_xaxes(title="x (m)", row=3, col=1)
     for ann in fig.layout.annotations:
-        ann.font = dict(color=PRIMAIRE, size=13)
+        ann.font = dict(color="#0F172A", size=14, family=POLICE)
     fig.update_layout(showlegend=False, margin=dict(t=30))
     return fig
 

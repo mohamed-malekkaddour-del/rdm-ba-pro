@@ -1,13 +1,17 @@
 """
 views/ui.py
 ===========
-Composants d'interface communs, style « logiciel d'ingénierie » :
-CSS responsive, en-tête, cartes de résultats, tableaux, barre latérale,
-gestion de la note de calcul globale (st.session_state) et pied de page.
+Composants d'interface communs — style « studio » (indigo / violet) :
+police Inter, fond dégradé clair, barre de navigation supérieure (pas de menu
+latéral), bandeau d'accueil (hero), sections numérotées, cartes arrondies,
+métriques en dégradé, boutons en dégradé ; entièrement responsive.
+
+Contient aussi la gestion de la note de calcul globale (st.session_state).
 """
 from __future__ import annotations
 
 import html
+import re
 from datetime import datetime
 
 import streamlit as st
@@ -15,11 +19,10 @@ import streamlit as st
 from core.constructeurs import fr  # noqa: F401  (ré-exporté pour les vues)
 from core.pdf_export import InfosProjet, generer_note_globale
 from core.rapport import LIBELLES, ORDRE, ModuleRapport
-from core.theme import ACCENT, BORDURE, FOND, PRIMAIRE, PRIMAIRE_CLAIR, TEXTE, TEXTE_2
 
 CONTACT_EMAIL = "mohamed-malek.kaddour@enis.tn"
 APP_NOM = "RDM & BA Pro"
-APP_VERSION = "2.0"
+APP_VERSION = "2.1"
 NORMES = ["BAEL 91 rév. 99", "Eurocode 2", "RPA 99/2003", "Eurocode 8"]
 
 
@@ -52,186 +55,239 @@ def tableau(df, hauteur: int | None = None):
 # -----------------------------------------------------------------------------
 #  CSS
 # -----------------------------------------------------------------------------
-CSS = f"""
+CSS = """
 <style>
-:root {{
-  --fond: {FOND}; --carte: #FFFFFF; --bord: {BORDURE}; --prim: {PRIMAIRE}; --prim-cl: {PRIMAIRE_CLAIR};
-  --accent: {ACCENT}; --texte: {TEXTE}; --texte2: {TEXTE_2}; --ok: #1E7B4A; --ko: #B03A2E;
-}}
-html, body, [data-testid="stAppViewContainer"], .stApp {{
-  background: var(--fond); color: var(--texte);
-  font-family: "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-}}
-/* --- Masquer les éléments génériques de Streamlit --- */
-#MainMenu, footer, [data-testid="stAppDeployButton"], [data-testid="stDecoration"],
-[data-testid="stStatusWidget"] {{ display: none !important; }}
-header[data-testid="stHeader"] {{ background: transparent; height: 2.6rem; }}
-.block-container {{ padding: 1.0rem 1.6rem 2.5rem 1.6rem; max-width: 1480px; }}
-h1, h2, h3, h4 {{ color: var(--prim); letter-spacing: -.01em; }}
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+html, body, [class*="css"], .stApp, button, input, textarea, select { font-family: 'Inter', 'Segoe UI', Roboto, sans-serif; }
+.stApp h1, .stApp h2, .stApp h3, .stApp h4, .stApp p, .stApp li, .stApp label, .stApp input, .stApp textarea,
+.stApp button p, .stApp [data-baseweb="select"], .stApp [data-baseweb="tab"], .stApp .stCaption,
+.sec-title, .brand, .kpi, .hero, .verif, .hint, .encadre, .footer { font-family: 'Inter', 'Segoe UI', Roboto, sans-serif !important; }
+.stApp { background: linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%); background-attachment: fixed; color: #0f172a; }
+html { scroll-behavior: smooth; }
 
-/* --- En-tête de l'application --- */
-.entete {{
-  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .8rem;
-  background: var(--prim); color: #fff; border-radius: 4px; padding: .85rem 1.2rem;
-  border-bottom: 3px solid var(--accent); margin-bottom: .9rem;
-}}
-.entete .logo {{ display: flex; align-items: center; gap: .8rem; }}
-.entete .logo svg {{ flex: 0 0 auto; }}
-.entete .nom {{ font-size: 1.22rem; font-weight: 700; letter-spacing: .02em; line-height: 1.15; }}
-.entete .sous {{ font-size: .80rem; color: #C9D6E8; letter-spacing: .04em; text-transform: uppercase; }}
-.entete .normes {{ display: flex; flex-wrap: wrap; gap: .35rem; }}
-.entete .norme {{
-  font-size: .74rem; font-weight: 600; padding: .22rem .55rem; border: 1px solid rgba(255,255,255,.45);
-  border-radius: 2px; color: #fff; background: rgba(255,255,255,.06); white-space: nowrap;
-}}
-/* --- Titre de module (fil d'Ariane) --- */
-.titre-module {{
-  background: #fff; border: 1px solid var(--bord); border-left: 4px solid var(--prim); border-radius: 4px;
-  padding: .7rem 1rem; margin-bottom: .9rem;
-}}
-.titre-module .fil {{ font-size: .74rem; color: var(--texte2); text-transform: uppercase; letter-spacing: .06em; }}
-.titre-module .t {{ font-size: 1.18rem; font-weight: 700; color: var(--prim); margin-top: .1rem; }}
-.titre-module .d {{ font-size: .88rem; color: var(--texte2); margin-top: .15rem; }}
+/* --- Pas de menu latéral ni d'en-tête Streamlit (navigation en haut de page) --- */
+[data-testid="stSidebar"], [data-testid="collapsedControl"], [data-testid="stSidebarCollapsedControl"],
+[data-testid="stExpandSidebarButton"], header[data-testid="stHeader"], #MainMenu, footer,
+[data-testid="stAppDeployButton"], [data-testid="stDecoration"], [data-testid="stStatusWidget"] { display: none !important; }
+.block-container { max-width: 1180px; padding: 1.2rem 1.5rem 4rem 1.5rem; }
 
-/* --- Panneaux (cartes) : conteneurs st.container(border=True) --- */
-div[data-testid="stVerticalBlockBorderWrapper"] {{
-  background: #fff; border: 1px solid var(--bord) !important; border-radius: 4px !important;
-  box-shadow: 0 1px 2px rgba(17,24,39,.04);
-}}
-.panneau-titre {{
-  font-size: .82rem; font-weight: 700; color: var(--prim); text-transform: uppercase; letter-spacing: .06em;
-  border-bottom: 1px solid var(--bord); padding-bottom: .4rem; margin: .1rem 0 .7rem 0;
-}}
+/* --- Barre de navigation --- */
+.brand { font-weight: 800; font-size: 20px; color: #1e1b4b; display: flex; align-items: center; gap: 10px;
+         padding: 4px 0; line-height: 1.1; }
+.brand span { background: linear-gradient(135deg,#6366f1,#8b5cf6); -webkit-background-clip: text; background-clip: text;
+              -webkit-text-fill-color: transparent; }
+.brand small { display: block; font-size: 11.5px; font-weight: 600; color: #64748b; -webkit-text-fill-color: #64748b;
+               letter-spacing: .02em; margin-top: 2px; }
+.brand .logo { width: 38px; height: 38px; border-radius: 12px; flex-shrink: 0; display: flex; align-items: center;
+               justify-content: center; background: linear-gradient(135deg,#6366f1,#8b5cf6);
+               box-shadow: 0 8px 18px -8px rgba(99,102,241,.8); }
+/* boutons de navigation (st.segmented_control) en pastilles */
+div[data-testid="stButtonGroup"] { width: 100%; }
+div[data-testid="stButtonGroup"] > div { flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+div[data-testid="stButtonGroup"] button {
+  background: #fff !important; border: 1px solid #e0e7ff !important; border-radius: 12px !important;
+  padding: 8px 14px !important; min-height: 44px; box-shadow: 0 4px 14px -8px rgba(67,56,202,.45);
+  color: #1e1b4b !important; font-weight: 600 !important; }
+div[data-testid="stButtonGroup"] button:hover { background: #eef2ff !important; }
+div[data-testid="stButtonGroup"] button[kind="segmented_controlActive"],
+div[data-testid="stButtonGroup"] button[aria-checked="true"], div[data-testid="stButtonGroup"] button[aria-pressed="true"] {
+  background: linear-gradient(135deg,#6366f1,#8b5cf6) !important; color: #fff !important; border-color: transparent !important; }
+div[data-testid="stButtonGroup"] button[kind="segmented_controlActive"] *,
+div[data-testid="stButtonGroup"] button[aria-checked="true"] *, div[data-testid="stButtonGroup"] button[aria-pressed="true"] * {
+  color: #fff !important; }
+.contact-mini { text-align: right; font-size: 12.5px; color: #64748b; margin-top: -4px; }
+.contact-mini a { color: #4338ca; font-weight: 700; text-decoration: none; word-break: break-all; }
 
-/* --- Cartes de résultats (grille responsive) --- */
-.kpis {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .55rem; margin-bottom: .6rem; }}
-.kpi {{
-  background: #fff; border: 1px solid var(--bord); border-top: 3px solid var(--prim); border-radius: 3px;
-  padding: .55rem .75rem .6rem .75rem; min-width: 0;
-}}
-.kpi.critique {{ border-top-color: var(--accent); background: #FFF8F1; }}
-.kpi.ok {{ border-top-color: var(--ok); }}
-.kpi.ko {{ border-top-color: var(--ko); background: #FDF3F2; }}
-.kpi .l {{ font-size: .8rem; color: var(--texte2); font-weight: 600; line-height: 1.25; }}
-.kpi .v {{ font-size: 1.28rem; font-weight: 700; color: var(--texte); margin-top: .15rem; font-variant-numeric: tabular-nums; }}
-.kpi .u {{ font-size: .85rem; font-weight: 500; color: var(--texte2); margin-left: .15rem; }}
-.kpi .e {{ font-size: .74rem; font-weight: 700; margin-top: .2rem; }}
-.kpi.ok .e {{ color: var(--ok); }} .kpi.ko .e {{ color: var(--ko); }} .kpi.critique .e {{ color: #A85A12; }}
+/* --- Bandeau d'accueil (hero) --- */
+.hero { background: radial-gradient(circle at 15% 20%, #6366f1 0%, #4338ca 35%, #0f172a 100%);
+  border-radius: 28px; padding: 48px 52px; color: #fff; margin: 14px 0 30px 0;
+  box-shadow: 0 25px 60px -20px rgba(67,56,202,.55); position: relative; overflow: hidden; }
+.hero::after { content: ""; position: absolute; right: -80px; top: -80px; width: 340px; height: 340px;
+  border-radius: 50%; background: rgba(255,255,255,.07); pointer-events: none; }
+.hero .tag { display: inline-block; padding: 6px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+  background: rgba(255,255,255,.14); letter-spacing: .05em; margin-bottom: 16px; text-transform: uppercase; }
+.stApp .hero h1, .hero h1 { font-size: 46px; font-weight: 800; margin: 0 0 12px 0; padding: 0; line-height: 1.07; color: #fff !important;
+  font-family: 'Inter', sans-serif; letter-spacing: -.02em; }
+.hero p { font-size: 17.5px; opacity: .88; max-width: 760px; margin: 0; line-height: 1.6; }
+.hero .chips { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 10px; position: relative; z-index: 1; }
+.hero .chips a, .hero .chips span { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.22);
+  padding: 8px 14px; border-radius: 12px; font-size: 14px; font-weight: 500; color: #fff !important;
+  text-decoration: none !important; transition: background .2s, transform .2s; display: inline-flex; align-items: center; gap: 7px; }
+.hero .chips a:hover { background: rgba(255,255,255,.28); transform: translateY(-2px); }
+.hero .chips b { display: inline-flex; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #fff;
+  align-items: center; justify-content: center; font-size: 11.5px; font-weight: 700; }
 
-/* --- Bandeau de plan de répartition / informations --- */
-.encadre {{ background: var(--prim-cl); border: 1px solid #C7D3E3; border-radius: 3px; padding: .75rem 1rem;
-           font-size: .93rem; line-height: 1.55; }}
-.encadre b {{ color: var(--prim); }}
-.encadre .crit {{ color: #A85A12; font-weight: 700; }}
+/* --- Sections numérotées --- */
+.sec-anchor { scroll-margin-top: 24px; display: block; height: 0; }
+.sec-head { display: flex; align-items: center; gap: 18px; margin: 46px 0 6px 0; }
+.sec-num { width: 54px; height: 54px; border-radius: 16px; display: flex; align-items: center; justify-content: center;
+  font-weight: 800; font-size: 22px; color: #fff; flex-shrink: 0; background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  box-shadow: 0 10px 22px -8px rgba(99,102,241,.7); }
+.stApp .sec-title, .sec-title { font-size: 30px !important; padding: 0 !important; font-weight: 800; color: #0f172a; margin: 0; line-height: 1.15; letter-spacing: -.01em; }
+.sec-sub { color: #64748b; font-size: 16px; margin: 0 0 20px 72px; line-height: 1.55; }
+.divider { height: 1px; background: linear-gradient(90deg, transparent, #c7d2fe, transparent); margin: 44px 0 0 0; }
 
-/* --- Statuts de vérification --- */
-.verif {{ display: flex; gap: .6rem; align-items: flex-start; padding: .45rem .6rem; border-bottom: 1px solid var(--bord);
-         font-size: .9rem; }}
-.verif:last-child {{ border-bottom: none; }}
-.verif .s {{ flex: 0 0 auto; font-size: .72rem; font-weight: 700; padding: .12rem .45rem; border-radius: 2px; color: #fff; }}
-.verif .s.ok {{ background: var(--ok); }} .verif .s.ko {{ background: var(--ko); }}
-.verif .d {{ color: var(--texte2); }}
+/* --- Cartes --- */
+div[data-testid="stVerticalBlockBorderWrapper"],
+div[data-testid="stLayoutWrapper"] > div[data-testid="stVerticalBlock"][data-test-scroll-behavior] { background: #fff; border-radius: 20px !important;
+  border: 1px solid #e2e8f0 !important; box-shadow: 0 8px 28px -14px rgba(15,23,42,.18); }
+.card-title { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #6366f1;
+  margin: 2px 0 10px 0; }
+.hint { font-size: 13.5px; color: #475569; background: #f8fafc; border: 1px dashed #c7d2fe; border-radius: 12px;
+  padding: 10px 14px; margin: 4px 0 12px 0; line-height: 1.55; }
+.hint b { color: #4338ca; }
+.hint .crit { color: #e11d48; font-weight: 700; }
+.encadre { font-size: 14.5px; color: #1e1b4b; background: linear-gradient(135deg,#f8fafc,#eef2ff); border: 1px solid #e0e7ff;
+  border-left: 4px solid #6366f1; border-radius: 14px; padding: 12px 16px; line-height: 1.7; }
+.encadre .crit { color: #e11d48; font-weight: 700; }
+
+/* --- Cartes de résultats (style st.metric) --- */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 4px 0 12px 0; }
+.kpi { background: linear-gradient(135deg, #f8fafc, #eef2ff); border: 1px solid #e0e7ff; padding: 14px 18px;
+  border-radius: 16px; min-width: 0; }
+.kpi.critique { background: linear-gradient(135deg, #fff1f2, #ffe4e6); border-color: #fecdd3; }
+.kpi.ok { background: linear-gradient(135deg, #f0fdf4, #dcfce7); border-color: #bbf7d0; }
+.kpi.ko { background: linear-gradient(135deg, #fff1f2, #ffe4e6); border-color: #fda4af; }
+.kpi .l { font-size: 13px; color: #64748b; font-weight: 600; line-height: 1.3; }
+.kpi .v { font-size: 22px; font-weight: 700; color: #1e1b4b; margin-top: 4px; font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere; }
+.kpi .u { font-size: 14px; font-weight: 600; color: #475569; margin-left: 3px; }
+.kpi .e { font-size: 12.5px; font-weight: 700; margin-top: 4px; color: #4338ca; }
+.kpi.ok .e { color: #047857; } .kpi.ko .e, .kpi.critique .e { color: #be123c; }
+div[data-testid="stMetric"] { background: linear-gradient(135deg, #f8fafc, #eef2ff); border: 1px solid #e0e7ff;
+  padding: 14px 18px; border-radius: 16px; }
+
+/* --- Vérifications --- */
+.verif { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid #e2e8f0;
+  border-radius: 14px; margin-bottom: 8px; background: #fff; font-size: 14.5px; }
+.verif .s { flex: 0 0 auto; font-size: 11.5px; font-weight: 700; padding: 4px 10px; border-radius: 999px; color: #fff; }
+.verif .s.ok { background: linear-gradient(135deg,#10b981,#059669); } .verif .s.ko { background: linear-gradient(135deg,#fb7185,#e11d48); }
+.verif .d { color: #64748b; }
 
 /* --- Onglets --- */
-.stTabs [data-baseweb="tab-list"] {{ gap: 0; border-bottom: 2px solid var(--bord); overflow-x: auto; flex-wrap: nowrap; }}
-.stTabs [data-baseweb="tab"] {{
-  padding: .6rem 1.1rem; font-weight: 600; color: var(--texte2); white-space: nowrap; border-radius: 0;
-}}
-.stTabs [aria-selected="true"] {{ color: var(--prim); }}
-.stTabs [data-baseweb="tab-highlight"] {{ background: var(--accent); height: 3px; }}
+.stTabs [data-baseweb="tab-list"] { gap: 6px; overflow-x: auto; flex-wrap: nowrap; }
+.stTabs [data-baseweb="tab"] { white-space: nowrap; font-weight: 600; color: #475569; }
+.stTabs [aria-selected="true"] { color: #4338ca; }
+.stTabs [data-baseweb="tab-highlight"] { background: linear-gradient(90deg,#6366f1,#8b5cf6); }
 
-/* --- Contrôles : cibles tactiles ≥ 44 px, 16 px (pas de zoom iOS) --- */
-.stButton > button, .stDownloadButton > button, .stFormSubmitButton > button, .stLinkButton > a {{
-  min-height: 46px; border-radius: 3px; font-weight: 600; letter-spacing: .01em;
-}}
-.stButton > button[kind="primary"], .stDownloadButton > button[kind="primary"],
-.stFormSubmitButton > button[kind="primary"], .stLinkButton > a[kind="primary"] {{
-  background: var(--prim); border-color: var(--prim);
-}}
-.stNumberInput input, .stTextInput input, .stTextArea textarea, div[data-baseweb="select"] > div {{
-  min-height: 44px; font-size: 16px; border-radius: 3px;
-}}
-label[data-testid="stWidgetLabel"] p {{ font-weight: 600; color: var(--texte); font-size: .86rem; }}
-[data-testid="stExpander"] details {{ border-radius: 3px; border-color: var(--bord); background: #fff; }}
-.katex-display {{ overflow-x: auto; overflow-y: hidden; padding: .15rem 0; margin: .35rem 0; }}
+/* --- Champs et boutons : arrondis, cibles tactiles ≥ 44 px, 16 px (pas de zoom iOS) --- */
+.stNumberInput input, .stTextInput input, .stTextArea textarea { font-size: 16px; }
+.stNumberInput > div > div, .stTextInput > div > div, .stTextArea > div > div,
+.stSelectbox div[data-baseweb="select"] > div { border-radius: 12px !important; min-height: 44px; }
+label[data-testid="stWidgetLabel"] p { font-weight: 500; color: #334155; }
+.stButton > button, .stDownloadButton > button, .stFormSubmitButton > button, .stLinkButton > a {
+  min-height: 46px; border-radius: 14px !important; font-weight: 700 !important; }
+.stDownloadButton button, .stButton button[kind="primary"], .stFormSubmitButton button[kind="primary"],
+.stLinkButton a[kind="primary"] {
+  background: linear-gradient(135deg, #6366f1, #8b5cf6) !important; color: #fff !important; border: 0 !important;
+  padding: 12px 26px !important; box-shadow: 0 12px 24px -10px rgba(99,102,241,.7); transition: transform .15s; }
+.stDownloadButton button *, .stButton button[kind="primary"] *, .stFormSubmitButton button[kind="primary"] * { color: #fff !important; }
+.stDownloadButton button:hover, .stButton button[kind="primary"]:hover, .stFormSubmitButton button[kind="primary"]:hover { transform: translateY(-2px); }
+.stButton button[kind="secondary"] { border: 1px solid #e0e7ff; background: #fff; color: #1e1b4b; }
+[data-testid="stExpander"] details { border-radius: 14px; border-color: #e2e8f0; background: #fff; }
+[data-testid="stDataFrame"] { border-radius: 12px; overflow: hidden; }
+.katex-display { overflow-x: auto; overflow-y: hidden; padding: .15rem 0; }
 
-/* --- Barre latérale --- */
-section[data-testid="stSidebar"] {{ background: #13284A; border-right: 1px solid #0C1B33; }}
-section[data-testid="stSidebar"] * {{ color: #E5EBF3; }}
-section[data-testid="stSidebar"] .sb-titre {{
-  font-size: .72rem; text-transform: uppercase; letter-spacing: .09em; color: #93A7C3 !important;
-  margin: 1rem 0 .35rem 0; font-weight: 700;
-}}
-section[data-testid="stSidebar"] [role="radiogroup"] label {{
-  padding: .5rem .55rem; border-radius: 3px; min-height: 42px; width: 100%;
-}}
-section[data-testid="stSidebar"] [role="radiogroup"] label:hover {{ background: rgba(255,255,255,.07); }}
-section[data-testid="stSidebar"] input, section[data-testid="stSidebar"] textarea,
-section[data-testid="stSidebar"] div[data-baseweb="select"] * {{ color: {TEXTE} !important; }}
-section[data-testid="stSidebar"] .stButton > button, section[data-testid="stSidebar"] .stDownloadButton > button {{
-  background: {ACCENT}; border: 1px solid {ACCENT}; color: #fff; width: 100%;
-}}
-section[data-testid="stSidebar"] .stButton > button p, section[data-testid="stSidebar"] .stDownloadButton > button p {{
-  color: #fff !important;
-}}
-section[data-testid="stSidebar"] [data-testid="stExpander"] details {{ background: rgba(255,255,255,.04);
-  border-color: rgba(255,255,255,.18); }}
-.sb-contact {{ border: 1px solid rgba(255,255,255,.2); border-radius: 3px; padding: .65rem .75rem;
-              font-size: .84rem; }}
-.sb-contact a {{ color: #F5B57A !important; font-weight: 600; text-decoration: none; word-break: break-all; }}
-.sb-module {{ font-size: .82rem; line-height: 1.35; }}
+/* --- Cartes d'accueil --- */
+.mod-card { height: 100%; }
+.mod-card .n { font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: #6366f1; }
+.mod-card h3 { font-size: 19px; font-weight: 800; color: #0f172a; margin: 6px 0 8px 0; padding: 0; }
+.mod-card p { color: #64748b; font-size: 14.5px; line-height: 1.6; margin: 0; }
 
-/* --- Pied de page --- */
-.pied {{ margin-top: 2rem; padding: .9rem 0 .2rem 0; border-top: 1px solid var(--bord); color: var(--texte2);
-        font-size: .82rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem; }}
-.pied a {{ color: var(--prim); font-weight: 700; text-decoration: none; word-break: break-all; }}
+/* --- Contact & pied de page --- */
+.contact-card a { color: #4338ca; font-weight: 700; text-decoration: none; word-break: break-all; }
+.footer { text-align: center; color: #94a3b8; font-size: 14px; margin-top: 60px; line-height: 1.7; }
+.footer a { color: #4338ca; font-weight: 700; text-decoration: none; word-break: break-all; }
 
 /* --- Tablettes --- */
-@media (max-width: 1024px) {{
-  .block-container {{ padding: .8rem 1rem 2rem 1rem; }}
-  .entete .normes {{ width: 100%; }}
-}}
+@media (max-width: 1024px) {
+  .block-container { padding: 1rem 1.1rem 3rem 1.1rem; }
+  .hero { padding: 36px 34px; border-radius: 24px; }
+  .stApp .hero h1, .hero h1 { font-size: 38px !important; }
+  div[data-testid="stButtonGroup"] > div { justify-content: flex-start; }
+  .contact-mini { text-align: left; }
+}
 /* --- Smartphones --- */
-@media (max-width: 640px) {{
-  .block-container {{ padding: .6rem .55rem 2rem .55rem; }}
-  .entete {{ padding: .7rem .8rem; }}
-  .entete .nom {{ font-size: 1.05rem; }}
-  .kpis {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
-  .kpi .v {{ font-size: 1.08rem; }}
-  .stButton > button, .stDownloadButton > button, .stFormSubmitButton > button, .stLinkButton > a {{ width: 100%; }}
-  .pied {{ flex-direction: column; }}
-}}
+@media (max-width: 640px) {
+  .block-container { padding: .7rem .7rem 2.5rem .7rem; }
+  .brand { font-size: 18px; }
+  .hero { padding: 24px 20px; border-radius: 20px; margin: 8px 0 18px 0; }
+  .hero::after { width: 200px; height: 200px; right: -70px; top: -70px; }
+  .stApp .hero h1, .hero h1 { font-size: 28px !important; }
+  .hero p { font-size: 15px; }
+  .hero .chips a, .hero .chips span { font-size: 13px; padding: 7px 11px; }
+  .sec-head { gap: 12px; margin-top: 30px; }
+  .sec-num { width: 42px; height: 42px; border-radius: 13px; font-size: 18px; }
+  .stApp .sec-title, .sec-title { font-size: 22px !important; }
+  .sec-sub { margin-left: 0; font-size: 14.5px; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .kpi { padding: 11px 12px; border-radius: 14px; }
+  .kpi .v { font-size: 18px; }
+  div[data-testid="stVerticalBlockBorderWrapper"],
+  div[data-testid="stLayoutWrapper"] > div[data-testid="stVerticalBlock"][data-test-scroll-behavior] { border-radius: 16px !important; }
+  div[data-testid="stButtonGroup"] button { flex: 1 1 auto; }
+  .stButton > button, .stDownloadButton > button, .stFormSubmitButton > button, .stLinkButton > a { width: 100%; }
+}
 </style>
 """
 
-LOGO = """<svg width="38" height="38" viewBox="0 0 38 38" aria-hidden="true">
-<rect x="1" y="1" width="36" height="36" rx="3" fill="none" stroke="#E67E22" stroke-width="2"/>
-<rect x="6" y="11" width="26" height="5" fill="#FFFFFF"/>
-<path d="M8 16 L8 30 M30 16 L30 30" stroke="#FFFFFF" stroke-width="2.4"/>
-<path d="M10 22 Q19 30 28 22" fill="none" stroke="#E67E22" stroke-width="2"/>
-<path d="M5 31 L33 31" stroke="#C9D6E8" stroke-width="1.5"/></svg>"""
+LOGO = ("<svg width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='#fff' stroke-width='2.2' "
+        "stroke-linecap='round' aria-hidden='true'><path d='M3 7h18'/><path d='M5 7v12M19 7v12'/>"
+        "<path d='M7 12q5 5 10 0'/><path d='M2 20h20'/></svg>")
 
 
 def injecter_css():
     st.markdown(CSS, unsafe_allow_html=True)
 
 
-def entete():
-    normes = "".join(f'<span class="norme">{n}</span>' for n in NORMES)
-    st.markdown(
-        f'<div class="entete"><div class="logo">{LOGO}<div><div class="nom">{APP_NOM}</div>'
-        f'<div class="sous">Calcul de structures — RDM &amp; Béton armé</div></div></div>'
-        f'<div class="normes">{normes}</div></div>', unsafe_allow_html=True)
+# -----------------------------------------------------------------------------
+#  Navigation, hero, sections
+# -----------------------------------------------------------------------------
+def barre_navigation(pages: list[str]) -> str:
+    """Marque à gauche, pastilles de navigation à droite (s'empilent sur mobile)."""
+    st.session_state.setdefault("navigation", pages[0])
+    c1, c2 = st.columns([1, 1.9], vertical_alignment="center")
+    with c1:
+        st.markdown(f"<div class='brand'><div class='logo'>{LOGO}</div><div><span>{APP_NOM}</span>"
+                    f"<small>Calcul de structures · RDM &amp; Béton armé</small></div></div>", unsafe_allow_html=True)
+    with c2:
+        choix = st.segmented_control("Navigation", pages, key="navigation", label_visibility="collapsed")
+        st.markdown(f"<div class='contact-mini'>Support : <a href='mailto:{CONTACT_EMAIL}' target='_top'>"
+                    f"{CONTACT_EMAIL}</a></div>", unsafe_allow_html=True)
+    if choix is None:                       # un second clic désélectionne : on reste sur la page
+        choix = st.session_state.get("_derniere_page", pages[0])
+    st.session_state["_derniere_page"] = choix
+    return choix
 
 
-def titre_module(fil: str, titre: str, description: str = ""):
-    d = f'<div class="d">{description}</div>' if description else ""
-    st.markdown(f'<div class="titre-module"><div class="fil">{fil}</div><div class="t">{titre}</div>{d}</div>',
+def hero(tag: str, titre: str, texte: str, chips: list[tuple[str, str]] | None = None):
+    """Bandeau d'en-tête de page. chips : [(libellé, ancre)] ; ancre vide = simple étiquette."""
+    liens = ""
+    for i, (lib, ancre) in enumerate(chips or [], 1):
+        if ancre:
+            liens += f"<a href='#{ancre}'><b>{i}</b>{html.escape(lib)}</a>"
+        else:
+            liens += f"<span>{html.escape(lib)}</span>"
+    bloc = f"<div class='chips'>{liens}</div>" if liens else ""
+    st.markdown(f"<div class='hero'><div class='tag'>{tag}</div><h1>{titre}</h1><p>{texte}</p>{bloc}</div>",
                 unsafe_allow_html=True)
 
 
+def section(num, titre: str, sous_titre: str = "", ancre: str = "", separateur: bool = True):
+    """En-tête de section numérotée (pastille dégradée + grand titre + sous-titre)."""
+    sep = "<div class='divider'></div>" if separateur else ""
+    a = f"<span class='sec-anchor' id='{ancre}'></span>" if ancre else ""
+    sub = f"<p class='sec-sub'>{sous_titre}</p>" if sous_titre else ""
+    st.markdown(f"{sep}{a}<div class='sec-head'><div class='sec-num'>{num}</div>"
+                f"<h2 class='sec-title'>{titre}</h2></div>{sub}", unsafe_allow_html=True)
+
+
 def panneau_titre(texte: str):
-    st.markdown(f'<div class="panneau-titre">{texte}</div>', unsafe_allow_html=True)
+    st.markdown(f"<div class='card-title'>{texte}</div>", unsafe_allow_html=True)
+
+
+def astuce(texte_html: str):
+    st.markdown(f"<div class='hint'>{texte_html}</div>", unsafe_allow_html=True)
 
 
 def kpis(cartes: list[tuple]):
@@ -258,7 +314,6 @@ def verifications(verifs: list[tuple]):
 
 def afficher_etapes(etapes: list[str]):
     """Étapes de calcul : les lignes \\textbf deviennent des sous-titres."""
-    import re
     for e in etapes:
         if e.startswith(r"\textbf"):
             morceaux = re.split(r"\\textbf\{([^}]*)\}", e)
@@ -271,6 +326,21 @@ def afficher_etapes(etapes: list[str]):
 # -----------------------------------------------------------------------------
 #  Note de calcul globale (st.session_state)
 # -----------------------------------------------------------------------------
+CLES_PROJET = ["pj_projet", "pj_element", "pj_mo", "pj_auteur", "pj_ref", "pj_indice"]
+PREFIXES_SAISIE = ("s_", "p_", "f_", "ba_")          # données des modules de calcul
+NON_CONSERVES = {"s_use", "p_q", "p_p"}               # boutons et tableaux éditables (non réaffectables)
+
+
+def conserver_saisies():
+    """Streamlit efface l'état d'un widget absent de la page affichée : on le réaffecte
+    à chaque passage pour conserver l'identification du projet et les choix d'inclusion
+    lorsque l'on change de page."""
+    for k in list(st.session_state.keys()):
+        if (k in CLES_PROJET or k.startswith("inclure_")
+                or (k.startswith(PREFIXES_SAISIE) and k not in NON_CONSERVES)):
+            st.session_state[k] = st.session_state[k]
+
+
 def _rapport() -> dict:
     return st.session_state.setdefault("rapport_modules", {})
 
@@ -310,71 +380,43 @@ def bouton_note_globale(cle: str):
         st.caption(f"Note générée à {quand:%H:%M:%S}. Regénérez-la après toute modification.")
 
 
-# -----------------------------------------------------------------------------
-#  Barre latérale, pied de page
-# -----------------------------------------------------------------------------
-def barre_laterale(pages: list[str]):
-    """Construit la barre latérale ; renvoie (page choisie, zone réservée à la note globale)."""
-    with st.sidebar:
-        st.markdown(f"<div style='display:flex;gap:.6rem;align-items:center;margin-top:.2rem'>{LOGO}"
-                    f"<div><div style='font-weight:700;font-size:1.05rem'>{APP_NOM}</div>"
-                    f"<div style='font-size:.72rem;color:#93A7C3'>Version {APP_VERSION}</div></div></div>",
-                    unsafe_allow_html=True)
-        st.markdown('<div class="sb-titre">Modules</div>', unsafe_allow_html=True)
-        choix = st.radio("Navigation", pages, label_visibility="collapsed", key="navigation")
-
-        # Zone remplie APRÈS l'exécution de la page (voir completer_barre_laterale),
-        # pour que les modules calculés dans ce même passage y figurent déjà.
-        zone_note = st.container()
-        st.markdown('<div class="sb-titre">Contact & support</div>', unsafe_allow_html=True)
-        st.markdown(f'<div class="sb-contact">Signaler un bug ou une erreur de calcul :<br>'
-                    f'<a href="mailto:{CONTACT_EMAIL}" target="_top">{CONTACT_EMAIL}</a></div>', unsafe_allow_html=True)
-    return choix, zone_note
-
-
-def completer_barre_laterale(zone):
-    """Identification du projet, modules mémorisés et bouton de la note globale (barre latérale)."""
-    with zone:
-        st.markdown('<div class="sb-titre">Note de calcul globale</div>', unsafe_allow_html=True)
-        st.session_state.setdefault("pj_indice", "A")
-        with st.expander("Identification du projet", expanded=False):
-            st.text_input("Projet / ouvrage", key="pj_projet", placeholder="Ex. : Immeuble R+3 — Sfax")
-            st.text_input("Élément étudié", key="pj_element", placeholder="Ex. : Poutre P1, niveau +3,06")
-            st.text_input("Maître d'ouvrage", key="pj_mo")
-            st.text_input("Auteur / ingénieur", key="pj_auteur")
-            c1, c2 = st.columns([2, 1])
-            c1.text_input("Référence", key="pj_ref", placeholder="NC-001")
-            c2.text_input("Indice", key="pj_indice")
-        rap = _rapport()
-        if rap:
-            st.caption("Modules mémorisés (cochez pour inclure) :")
-            for k in ORDRE:
-                if k in rap:
-                    st.session_state.setdefault(f"inclure_{k}", True)
-                    st.checkbox(LIBELLES[k], key=f"inclure_{k}", help=rap[k].resume)
-        else:
-            st.caption("Aucun calcul pour l'instant : les résultats de chaque module sont mémorisés "
-                       "automatiquement dès qu'ils sont calculés.")
-        bouton_note_globale("sidebar")
-
-
-def bas_de_page():
-    """Bloc « note globale » en bas de chaque page de calcul + pied de page."""
-    with st.container(border=True):
-        c1, c2 = st.columns([1.6, 1], gap="large", vertical_alignment="center")
-        with c1:
-            panneau_titre("Note de calcul globale")
-            n = len(_modules_inclus())
-            st.markdown(f"Les hypothèses, formules, tableaux et schémas de **{n} module{'s' if n > 1 else ''}** "
-                        "calculé(s) seront regroupés dans un **PDF unique** (page de garde, sommaire, "
-                        "chapitres, pagination). Identification du projet : menu latéral.")
-        with c2:
-            bouton_note_globale("bas")
+def section_note_globale(num):
+    """Section « Note de calcul » en bas des pages de calcul : identification du projet,
+    modules mémorisés (à inclure ou non) et bouton unique de génération du PDF."""
+    section(num, "Note de calcul globale",
+            "Un PDF unique regroupe tous les modules calculés pendant la session : page de garde, sommaire, "
+            "hypothèses, formules, tableaux, schémas et pagination.", "sec-note")
+    st.session_state.setdefault("pj_indice", "A")
+    c1, c2 = st.columns([1.35, 1], gap="medium")
+    with c1:
+        with st.container(border=True):
+            panneau_titre("Identification du projet")
+            a, b = st.columns(2)
+            a.text_input("Projet / ouvrage", key="pj_projet", placeholder="Ex. : Immeuble R+3 — Sfax")
+            b.text_input("Élément étudié", key="pj_element", placeholder="Ex. : Poutre P1, niveau +3,06")
+            a, b = st.columns(2)
+            a.text_input("Maître d'ouvrage", key="pj_mo")
+            b.text_input("Auteur / ingénieur", key="pj_auteur")
+            a, b = st.columns([2, 1])
+            a.text_input("Référence du document", key="pj_ref", placeholder="NC-001")
+            b.text_input("Indice", key="pj_indice")
+    with c2:
+        with st.container(border=True):
+            panneau_titre("Modules mémorisés")
+            rap = _rapport()
+            if rap:
+                for k in ORDRE:
+                    if k in rap:
+                        st.session_state.setdefault(f"inclure_{k}", True)
+                        st.checkbox(LIBELLES[k], key=f"inclure_{k}", help=rap[k].resume)
+            else:
+                st.caption("Aucun calcul pour l'instant.")
+            bouton_note_globale("note")
 
 
 def pied_de_page():
     st.markdown(
-        f'<div class="pied"><span><b>{APP_NOM}</b> v{APP_VERSION} — Outil d\'aide au calcul ; les résultats '
-        f'doivent être vérifiés par un ingénieur qualifié.</span>'
-        f'<span>Contact / signalement : <a href="mailto:{CONTACT_EMAIL}" target="_top">{CONTACT_EMAIL}</a></span></div>',
+        f"<div class='footer'><b>{APP_NOM}</b> v{APP_VERSION} · BAEL 91 rév. 99 · Eurocode 2<br>"
+        f"Outil d'aide au calcul : les résultats doivent être vérifiés par un ingénieur qualifié.<br>"
+        f"Contact / signalement : <a href='mailto:{CONTACT_EMAIL}' target='_top'>{CONTACT_EMAIL}</a></div>",
         unsafe_allow_html=True)
