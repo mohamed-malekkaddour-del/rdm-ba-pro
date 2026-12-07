@@ -18,25 +18,37 @@ Pour un accès depuis un smartphone sur le même réseau Wi-Fi :
 ## Architecture
 
 ```
-rdm_ba_app/
-├── app.py                    # Point d'entrée : config de page, navigation, pied de page
+rdm-ba-pro/
+├── app.py                    # Point d'entrée : configuration, navigation, en-tête, pied de page
 ├── requirements.txt
-├── .streamlit/config.toml    # Thème (couleurs) et options serveur
-├── core/                     # Calculs purs (sans Streamlit) — testables séparément
+├── .streamlit/config.toml    # Thème (bleu acier #1B365D, fond #F4F6F9), barre d'outils minimale
+├── core/                     # Calculs et rendus, indépendants de l'interface
+│   ├── theme.py              # Charte graphique unique (écran, graphiques, PDF)
 │   ├── sections.py           # A, G, Ix, Iy, W, i : rectangle, cercle/tube, T, I (Huygens)
 │   ├── poutres.py            # Réactions, V(x), M(x) par tronçons, déformée (SciPy)
 │   ├── flambement.py         # Euler : Pcr, Lf = K·L0, σcr, élancement
 │   ├── ba_armatures.py       # Cadres : BAEL / EC2, Caquot, RPA 99/2003 / EC8, métré
-│   ├── graphiques.py         # Figures Plotly interactives (web)
-│   ├── graphiques_mpl.py     # Figures Matplotlib statiques (PDF)
-│   └── pdf_export.py         # Note de calcul PDF (fpdf2, police DejaVu Unicode)
-└── views/                    # Pages de l'interface
-    ├── ui.py                 # CSS responsive, bandeaux, cartes, barre latérale, footer
-    ├── accueil.py
+│   ├── graphiques.py         # Figures Plotly (écran) — grille millimétrée
+│   ├── graphiques_mpl.py     # Figures Matplotlib haute résolution pour le PDF (fond blanc, couleurs sombres)
+│   ├── rapport.py            # Structure d'un chapitre de note (ModuleRapport)
+│   ├── constructeurs.py      # Résultats d'un module -> chapitre de note
+│   └── pdf_export.py         # Note de calcul globale unique (fpdf2) : garde, sommaire, chapitres
+└── views/                    # Interface Streamlit
+    ├── ui.py                 # CSS responsive, en-tête, cartes, barre latérale, note globale (session_state)
+    ├── accueil.py            # Tableau de bord
     ├── rdm.py                # Module 1 : Sections / Poutres / Flambement
     ├── beton_arme.py         # Module 2 : Cadres et étriers
     └── contact.py            # Module 3 : Contact / signalement (lien mailto pré-rempli)
 ```
+
+## Note de calcul globale
+
+Chaque module calculé est **mémorisé automatiquement** dans `st.session_state`.
+Le menu latéral liste les modules mémorisés (cases à cocher pour les inclure ou non),
+l'identification du projet, et le bouton **« Générer la Note de Calcul Globale (PDF) »**
+(également présent en bas de chaque page de calcul). Le PDF contient : page de garde
+(projet, date, normes, contact), sommaire paginé et cliquable, un chapitre par module
+(hypothèses, calcul détaillé, synthèse, vérifications, schémas) et un pied de page numéroté.
 
 ## Hypothèses principales
 

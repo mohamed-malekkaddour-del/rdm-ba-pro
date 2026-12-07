@@ -1,7 +1,8 @@
-streamlit>=1.36
+streamlit>=1.40
 numpy>=1.26
 scipy>=1.11
 pandas>=2.0
 plotly>=5.20
 matplotlib>=3.8
 fpdf2>=2.7.8
+pillow>=10.0
