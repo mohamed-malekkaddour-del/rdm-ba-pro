@@ -71,3 +71,8 @@ l'identification du projet, et le bouton **« Générer la Note de Calcul Global
 ## Contact
 
 Signalement de bug / suggestion : **mohamed-malek.kaddour@enis.tn**
+
+## Exemples
+
+* `docs/exemple_note_de_calcul.pdf` : note de calcul globale générée (4 modules).
+* `docs/apercu_beton_arme.png` : aperçu de l'interface (module Béton armé, zone sismique).
