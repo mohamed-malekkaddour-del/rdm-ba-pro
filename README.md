@@ -52,7 +52,7 @@ mémorisés (cases à cocher pour les inclure ou non), l'identification du proje
 
 ## Hypothèses principales
 
-* **Poutres** : isostatiques (appuis simples ou console), charges ponctuelles et réparties
+* **Poutres** : un ou plusieurs appuis au choix (appui simple, articulation, encastrement), isostatiques ou hyperstatiques (méthode des déplacements), porte-à-faux, charges ponctuelles et réparties
   partielles. Convention : M > 0 fibre inférieure tendue, flèche positive vers le bas.
 * **Cadres (BAEL)** : armatures droites (α = 90°), k = 1, d = 0,9 h ;
   St ≤ min(0,9 d ; 40 cm) et At·fe/(b0·St) ≥ 0,4 MPa.

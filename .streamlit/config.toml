@@ -14,3 +14,6 @@ headless = true
 
 [browser]
 gatherUsageStats = false
+
+[global]
+disableWidgetStateDuplicationWarning = true

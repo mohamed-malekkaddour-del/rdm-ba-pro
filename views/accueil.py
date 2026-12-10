@@ -10,7 +10,7 @@ from views import ui
 MODULES = [
     ("Module 1", "Calculateur RDM",
      "Sections rectangulaire, circulaire, en T et en I : A, G, I<sub>x</sub>, I<sub>y</sub>, W, i. "
-     "Poutres isostatiques : réactions, diagrammes V et M, déformée et flèche maximale avec les équations "
+     "Poutres sur 1 à n appuis (appui simple, articulation, encastrement ; isostatiques ou hyperstatiques) : réactions, diagrammes V et M, déformée et flèche maximale avec les équations "
      "par tronçon. Flambement d'Euler selon les conditions d'appui."),
     ("Module 2", "Béton armé — cadres et étriers",
      "Espacement initial S<sub>t0</sub> (BAEL 91 rév. 99 ou EC2), conditions réglementaires, répartition "

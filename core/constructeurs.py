@@ -52,29 +52,36 @@ def rapport_sections(res) -> ModuleRapport:
 # =============================================================================
 def rapport_poutre(res, E: float, I: float, ponctuelles, reparties, f_adm_ratio: int) -> ModuleRapport:
     L = res.L
-    simple = res.type_appui == pt.APPUIS_SIMPLES
     f_adm = L * 1000 / f_adm_ratio
     ok = abs(res.f_max) <= f_adm
     charges = [("Répartie", f"q = {fr(c.q)} kN/m", f"de x = {fr(c.x1)} à {fr(c.x2)} m") for c in reparties]
     charges += [("Ponctuelle", f"P = {fr(c.P)} kN", f"à a = {fr(c.a)} m") for c in ponctuelles]
-    ref = pt.formules_cas_simples(res.type_appui, L, res.EI, ponctuelles, reparties)
+    ref = pt.formules_cas_simples(res.appuis, L, res.EI, ponctuelles, reparties)
     etapes = list(res.etapes)
     if ref:
-        etapes += [r"\textbf{4. Contrôle par le formulaire (cas de référence)}"] + ref
+        etapes += [r"\textbf{5. Contrôle par le formulaire (cas de référence)}"] + ref
+    tab_appuis = Tableau("Appuis", ("Appui", "Type", "Position x"),
+                         [(a.nom, a.type, f"{fr(a.x)} m") for a in res.appuis], (30, 75, 75))
+    resultats = []
+    for rc in res.reactions:
+        resultats.append((f"Réaction verticale R_{rc.appui.nom}", f"{fr(rc.R)} kN"))
+        if rc.appui.type == pt.ENCASTREMENT:
+            resultats.append((f"Moment d'encastrement M_{rc.appui.nom}", f"{fr(rc.M)} kN·m"))
     return ModuleRapport(
-        cle="poutre", titre=f"{LIBELLES['poutre']} ({'appuis simples' if simple else 'console'})",
-        resume=f"L = {fr(L)} m ; M max = {fr(res.M_max)} kN·m ; f max = {fr(abs(res.f_max), 2)} mm",
-        normes=["RDM — poutre d'Euler-Bernoulli, méthode des coupures, double intégration"],
-        hypotheses=[("Système statique", res.type_appui), ("Portée L", f"{fr(L)} m"),
+        cle="poutre", titre=f"{LIBELLES['poutre']} ({res.nature})",
+        resume=f"{len(res.appuis)} appui(s), L = {fr(L)} m ; M max = {fr(res.M_max)} kN·m ; "
+               f"f max = {fr(abs(res.f_max), 2)} mm",
+        normes=["RDM — poutre d'Euler-Bernoulli, méthode des déplacements (rigidité), méthode des coupures"],
+        hypotheses=[("Système statique", f"{len(res.appuis)} appui(s) — {res.nature}"), ("Portée L", f"{fr(L)} m"),
                     ("Module d'Young E", f"{fr(E, 0)} MPa"), ("Inertie I", f"{fr(I, 0)} cm⁴"),
                     ("Rigidité EI", f"{fr(res.EI, 0)} kN·m²"),
                     ("Convention", "Charges > 0 vers le bas ; M > 0 fibre inférieure tendue"),
                     ("Flèche admissible", f"L/{f_adm_ratio} = {fr(f_adm)} mm")],
-        tableaux=[Tableau("Chargement appliqué", ("Type", "Intensité", "Position"), charges, (45, 60, 75))]
-        if charges else [],
-        resultats=[("Réaction R_A", f"{fr(res.RA)} kN"),
-                   ("Réaction R_B" if simple else "Moment d'encastrement M_A",
-                    f"{fr(res.RB)} kN" if simple else f"{fr(res.MA)} kN·m"),
+        tableaux=[tab_appuis] + ([Tableau("Chargement appliqué", ("Type", "Intensité", "Position"), charges,
+                                          (45, 60, 75))] if charges else []),
+        resultats=resultats + [
+                   ("Moment positif max (travée)", f"{fr(res.M_pos)} kN·m"),
+                   ("Moment négatif max (appuis)", f"{fr(res.M_neg)} kN·m"),
                    ("Effort tranchant |V| max", f"{fr(res.V_max)} kN"),
                    ("Moment fléchissant M max", f"{fr(res.M_max)} kN·m à x = {fr(res.x_M_max, 3)} m"),
                    ("Flèche f max", f"{fr(abs(res.f_max), 3)} mm à x = {fr(res.x_f_max, 3)} m"),
@@ -84,7 +91,7 @@ def rapport_poutre(res, E: float, I: float, ponctuelles, reparties, f_adm_ratio:
         etapes=etapes,
         verifications=[(f"Flèche f_max ≤ L/{f_adm_ratio}", ok, f"{fr(abs(res.f_max), 2)} mm / {fr(f_adm)} mm")],
         figures=[Figure("Figure — Schéma mécanique et chargement",
-                        partial(gm.png_schema_poutre, res.type_appui, L, ponctuelles, reparties), 170),
+                        partial(gm.png_schema_poutre, res.appuis, L, ponctuelles, reparties), 170),
                  Figure("Figure — Diagrammes de l'effort tranchant V, du moment fléchissant M et de la déformée f",
                         partial(gm.png_diagrammes, res), 165)],
     )

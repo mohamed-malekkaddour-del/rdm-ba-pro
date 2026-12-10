@@ -1,7 +1,7 @@
 """
 views/rdm.py
 ============
-Module 1 : Calculateur RDM — sections, poutres isostatiques, flambement d'Euler.
+Module 1 : Calculateur RDM — sections, poutres sur appuis multiples, flambement d'Euler.
 Chaque onglet enregistre automatiquement son chapitre dans la note globale.
 """
 from __future__ import annotations
@@ -29,14 +29,14 @@ MATERIAUX = {
 
 def page():
     ui.hero("Module 1 · Résistance des matériaux", "Calculateur RDM",
-            "Propriétés géométriques des sections, analyse des poutres isostatiques (V, M, flèche) "
+            "Propriétés géométriques des sections, analyse des poutres sur plusieurs appuis (V, M, flèche) "
             "et flambement d'Euler des poteaux.",
             [("Sections", "sec-1"), ("Poutres", "sec-2"), ("Flambement", "sec-3"), ("Note de calcul", "sec-note")])
     ui.section(1, "Caractéristiques des sections",
                "Sections rectangulaire, circulaire, en T et en I : A, G, I<sub>x</sub>, I<sub>y</sub>, W, i.",
                "sec-1", separateur=False)
     onglet_sections()
-    ui.section(2, "Poutres isostatiques",
+    ui.section(2, "Poutres sur appuis",
                "Réactions d'appui, diagrammes V(x) et M(x), déformée et flèche maximale avec les équations "
                "par tronçon.", "sec-2")
     onglet_poutres()
@@ -116,6 +116,11 @@ def onglet_sections():
             ui.kpis([("Aire A", fr(res.A), " cm²"), ("y_G (depuis la base)", fr(res.yG), " cm"),
                      ("z_G (depuis la gauche)", fr(res.zG), " cm"), ("Inertie I_x", fr(res.Ix, 0), " cm⁴"),
                      ("Inertie I_y", fr(res.Iy, 0), " cm⁴"), ("Module W_x,min", fr(res.Wx, 1), " cm³")])
+            ui.astuce(f"<b>W = I / v</b> : module de résistance (de flexion). v = distance de G à la fibre la plus "
+                      f"éloignée = max({fr(res.v_sup)} ; {fr(res.v_inf)}) cm, d'où W<sub>x,min</sub> = "
+                      f"{fr(res.Ix, 0)} / {fr(max(res.v_sup, res.v_inf))} = {fr(res.Wx, 1)} cm³. "
+                      f"Contrainte maximale de flexion : <b>σ = M / W</b> — plus W est grand, plus la section "
+                      f"résiste.")
             ui.graphique(gr.fig_section(res), key="fig_section")
     t_a, t_b = st.tabs(["Tableau de synthèse", "Calcul détaillé"])
     with t_a:
@@ -133,14 +138,52 @@ def onglet_sections():
 # =============================================================================
 #  Poutres
 # =============================================================================
+MODELES_APPUIS = {
+    "Articulation + appui simple (isostatique)": [(0.0, "Articulation"), (None, "Appui simple")],
+    "Console (encastrée à gauche)": [(0.0, "Encastrement")],
+    "Bi-encastrée": [(0.0, "Encastrement"), (None, "Encastrement")],
+    "Encastrée + appui simple": [(0.0, "Encastrement"), (None, "Appui simple")],
+    "Poutre continue sur 3 appuis": [(0.0, "Articulation"), ("mi", "Appui simple"), (None, "Appui simple")],
+    "Poutre continue sur 4 appuis": [(0.0, "Articulation"), ("1/3", "Appui simple"), ("2/3", "Appui simple"),
+                                     (None, "Appui simple")],
+}
+
+
+def _saisie_appuis(L: float) -> list:
+    """Modèle de départ + tableau éditable : on ajoute / supprime des appuis (2 ou plus) et on
+    choisit pour chacun sa position et son type (appui simple, articulation, encastrement)."""
+    modele = st.selectbox("Modèle de départ", list(MODELES_APPUIS), key="p_modele",
+                          help="Point de départ : modifiez ensuite le tableau librement.")
+    lignes = []
+    for x, t in MODELES_APPUIS[modele]:
+        pos = {"mi": L / 2, "1/3": L / 3, "2/3": 2 * L / 3}.get(x, x) if isinstance(x, str) else x
+        lignes.append({"Position x (m)": None if pos is None else round(pos, 3), "Type d'appui": t})
+    df = st.data_editor(
+        pd.DataFrame(lignes, columns=["Position x (m)", "Type d'appui"]).astype({"Position x (m)": float}),
+        num_rows="dynamic", key=f"p_app_{list(MODELES_APPUIS).index(modele)}", hide_index=True,
+        column_config={
+            "Position x (m)": st.column_config.NumberColumn(min_value=0.0, step=0.1, format="%.2f",
+                                                            help="Vide = extrémité droite (x = L)"),
+            "Type d'appui": st.column_config.SelectboxColumn(options=pt.TYPES_APPUI, required=True)},
+        **ui.PLEINE_LARGEUR)
+    st.caption("Ajoutez une ligne (+) pour un appui supplémentaire. Position vide = extrémité droite. "
+               "Appui simple : bloque la descente ; articulation : bloque aussi le glissement ; "
+               "encastrement : bloque en plus la rotation.")
+    appuis = []
+    for _, r in df.iterrows():
+        t = r.iloc[1] if r.iloc[1] in pt.TYPES_APPUI else pt.APPUI_SIMPLE
+        x = L if pd.isna(r.iloc[0]) else float(r.iloc[0])
+        appuis.append(pt.Appui(x, t))
+    return appuis
+
+
 def onglet_poutres():
     _defauts()
     col_in, col_out = st.columns([1, 1.65], gap="medium")
     with col_in:
         with st.container(border=True):
             ui.panneau_titre("Système statique et matériau")
-            type_appui = st.radio("Conditions d'appui", [pt.APPUIS_SIMPLES, pt.CONSOLE], key="p_type")
-            L = st.number_input("Portée L (m)", 0.1, 100.0, 6.0, 0.1, key="p_L")
+            L = st.number_input("Longueur de la poutre L (m)", 0.1, 100.0, 6.0, 0.1, key="p_L")
             E = _materiau("p", 0, st)
             I = st.number_input("Moment d'inertie I (cm⁴)", 1.0, 1e9, step=100.0, key="p_I",
                                 help="Renseigné automatiquement par « Transférer » dans l'onglet Sections.")
@@ -149,6 +192,9 @@ def onglet_poutres():
                 st.caption(f"Section transférée : {sa['nom']} — I_x = {fr(sa['Ix'], 0)} cm⁴")
             f_ratio = st.select_slider("Flèche admissible L / …", [200, 250, 300, 400, 500], value=250,
                                        key="p_fadm")
+        with st.container(border=True):
+            ui.panneau_titre("Appuis")
+            appuis_saisis = _saisie_appuis(L)
         with st.container(border=True):
             ui.panneau_titre("Chargement")
             st.caption("Charges positives vers le bas. x₂ vide = jusqu'à l'extrémité droite.")
@@ -166,7 +212,7 @@ def onglet_poutres():
     ponct = [pt.ChargePonctuelle(float(r.iloc[0]), float(r.iloc[1])) for _, r in df_p.dropna().iterrows()]
     hors = any(c.a > L for c in ponct) or any(c.x1 > L for c in reparties)
     try:
-        res = pt.analyser_poutre(type_appui, L, EI, ponct, reparties)
+        res = pt.analyser_poutre(appuis_saisis, L, EI, ponct, reparties)
     except ValueError as e:
         col_out.error(str(e))
         return
@@ -180,13 +226,20 @@ def onglet_poutres():
             ui.panneau_titre("Schéma mécanique")
             if hors:
                 st.warning("Certaines charges sont situées hors de la poutre et ont été ignorées.")
-            ui.graphique(gr.fig_schema_poutre(type_appui, L, ponct_aff, rep_aff), key="fig_schema")
-            simple = type_appui == pt.APPUIS_SIMPLES
-            ui.kpis([("Réaction R_A", fr(res.RA), " kN"),
-                     ("Réaction R_B", fr(res.RB), " kN") if simple else ("Moment M_A", fr(res.MA), " kN·m",
-                                                                          "critique", "Encastrement"),
-                     ("|V| max", fr(res.V_max), " kN", "critique"),
-                     ("M max", fr(res.M_max), " kN·m", "critique", f"x = {fr(res.x_M_max, 2)} m"),
+            for a in res.alertes:
+                st.warning(a)
+            ui.graphique(gr.fig_schema_poutre(res.appuis, L, ponct_aff, rep_aff), key="fig_schema")
+            ui.astuce(f"<b>{len(res.appuis)} appui(s)</b> — poutre <b>{res.nature}</b>. " +
+                      " · ".join(f"<b>{a.nom}</b> : {a.type.lower()} à x = {fr(a.x, 2)} m" for a in res.appuis))
+            cartes = []
+            for rc in res.reactions:
+                cartes.append((f"Réaction R_{rc.appui.nom}", fr(rc.R), " kN", None, rc.appui.type))
+                if rc.appui.type == pt.ENCASTREMENT:
+                    cartes.append((f"Moment d'encastrement M_{rc.appui.nom}", fr(rc.M), " kN·m", "critique"))
+            ui.kpis(cartes)
+            ui.kpis([("|V| max", fr(res.V_max), " kN", "critique"),
+                     ("M max en travée (M > 0)", fr(res.M_pos), " kN·m", "critique"),
+                     ("M max sur appui (M < 0)", fr(res.M_neg), " kN·m", "critique" if res.M_neg < 0 else None),
                      ("Flèche f max", fr(abs(res.f_max), 2), " mm", "ok" if ok else "ko",
                       f"≤ L/{f_ratio} = {fr(f_adm, 1)} mm" if ok else f"> L/{f_ratio} = {fr(f_adm, 1)} mm"),
                      ("Rigidité EI", fr(EI, 0), " kN·m²")])
@@ -197,7 +250,7 @@ def onglet_poutres():
     t_a, t_b = st.tabs(["Calcul détaillé", "Valeurs aux points remarquables"])
     with t_a:
         ui.afficher_etapes(res.etapes)
-        ref = pt.formules_cas_simples(type_appui, L, EI, ponct, reparties)
+        ref = pt.formules_cas_simples(res.appuis, L, EI, ponct, reparties)
         if ref:
             st.markdown("**Contrôle par le formulaire (cas de référence)**")
             for r in ref:

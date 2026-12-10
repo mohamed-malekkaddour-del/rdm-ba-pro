@@ -96,22 +96,41 @@ def fig_section(res) -> go.Figure:
 # =============================================================================
 #  Poutres
 # =============================================================================
-def fig_schema_poutre(type_appui, L, ponctuelles, reparties, hauteur=240) -> go.Figure:
-    from core.poutres import APPUIS_SIMPLES
+def fig_schema_poutre(appuis, L, ponctuelles, reparties, hauteur=250) -> go.Figure:
+    """Schéma mécanique : poutre, appuis (simple, articulation, encastrement) et charges."""
+    from core.poutres import APPUI_SIMPLE, ENCASTREMENT
     fig = go.Figure()
     fig.add_shape(type="rect", x0=0, x1=L, y0=-0.05, y1=0.05, fillcolor=PRIMAIRE, line=dict(width=0))
-    s = 0.035 * L
-    if type_appui == APPUIS_SIMPLES:
-        for xa, nom in [(0, "A"), (L, "B")]:
-            fig.add_trace(go.Scatter(x=[xa, xa - s, xa + s, xa], y=[-0.05, -0.35, -0.35, -0.05], fill="toself",
-                                     fillcolor="white", line=dict(color=TEXTE, width=1.5), hoverinfo="skip",
-                                     showlegend=False))
-            fig.add_annotation(x=xa, y=-0.55, text=f"<b>{nom}</b>", showarrow=False, font=dict(color=TEXTE))
-        fig.add_shape(type="line", x0=L - 1.3 * s, x1=L + 1.3 * s, y0=-0.42, y1=-0.42, line=dict(color=TEXTE))
-    else:
-        fig.add_shape(type="rect", x0=-0.03 * L, x1=0, y0=-0.6, y1=0.6, fillcolor="#9CA3AF",
-                      line=dict(color=TEXTE))
-        fig.add_annotation(x=-0.015 * L, y=-0.78, text="<b>A</b>", showarrow=False, font=dict(color=TEXTE))
+    s = 0.03 * L
+    trait = dict(color=TEXTE, width=1.5)
+    for ap in appuis:
+        xa = ap.x
+        if ap.type == ENCASTREMENT:
+            if xa <= 1e-9 or xa >= L - 1e-9:                     # mur à l'extrémité
+                x0, x1 = (-0.03 * L, 0) if xa <= 1e-9 else (L, L + 0.03 * L)
+                fig.add_shape(type="rect", x0=x0, x1=x1, y0=-0.6, y1=0.6, fillcolor="#CBD5E1", line=trait)
+                for k in range(7):
+                    yy = -0.6 + k * 0.2
+                    fig.add_shape(type="line", x0=x0, x1=x1, y0=yy, y1=yy + 0.15, line=dict(color=TEXTE, width=1))
+            else:                                                  # encastrement intermédiaire
+                fig.add_shape(type="rect", x0=xa - 0.6 * s, x1=xa + 0.6 * s, y0=-0.55, y1=-0.05,
+                              fillcolor="#CBD5E1", line=trait)
+            fig.add_annotation(x=xa, y=-0.78, text=f"<b>{ap.nom}</b>", showarrow=False, font=dict(color=TEXTE))
+            continue
+        fig.add_trace(go.Scatter(x=[xa, xa - s, xa + s, xa], y=[-0.05, -0.33, -0.33, -0.05], fill="toself",
+                                 fillcolor="white", line=trait, hoverinfo="skip", showlegend=False))
+        if ap.type == APPUI_SIMPLE:                                # rouleaux + ligne de roulement
+            fig.add_trace(go.Scatter(x=[xa - 0.55 * s, xa + 0.55 * s], y=[-0.39, -0.39], mode="markers",
+                                     marker=dict(size=7, color="white", line=dict(color=TEXTE, width=1.4)),
+                                     hoverinfo="skip", showlegend=False))
+            fig.add_shape(type="line", x0=xa - 1.4 * s, x1=xa + 1.4 * s, y0=-0.46, y1=-0.46, line=trait)
+        else:                                                      # articulation : sol hachuré
+            fig.add_shape(type="line", x0=xa - 1.4 * s, x1=xa + 1.4 * s, y0=-0.33, y1=-0.33, line=trait)
+            for k in range(6):
+                xx = xa - 1.3 * s + k * 0.5 * s
+                fig.add_shape(type="line", x0=xx, x1=xx - 0.35 * s, y0=-0.33, y1=-0.45,
+                              line=dict(color=TEXTE, width=1))
+        fig.add_annotation(x=xa, y=-0.62, text=f"<b>{ap.nom}</b>", showarrow=False, font=dict(color=TEXTE))
     qmax = max([abs(c.q) for c in reparties] + [1e-9])
     for c in reparties:
         hq = 0.25 + 0.35 * abs(c.q) / qmax

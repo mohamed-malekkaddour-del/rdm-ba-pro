@@ -86,20 +86,29 @@ def png_section(res) -> bytes:
     return _png(fig)
 
 
-def png_schema_poutre(type_appui, L, ponctuelles, reparties) -> bytes:
-    from core.poutres import APPUIS_SIMPLES
+def png_schema_poutre(appuis, L, ponctuelles, reparties) -> bytes:
+    from core.poutres import APPUI_SIMPLE, ENCASTREMENT
     fig, ax = plt.subplots(figsize=(7.2, 1.9))
     ax.axis("off")
     ax.add_patch(Rectangle((0, -0.05), L, 0.1, fc="#1B365D", ec=NOIR))
-    s = 0.035 * L
-    if type_appui == APPUIS_SIMPLES:
-        for xa, nom in [(0, "A"), (L, "B")]:
-            ax.fill([xa, xa - s, xa + s], [-0.05, -0.35, -0.35], fc="white", ec=NOIR, lw=1.2)
-            ax.text(xa, -0.6, nom, ha="center", fontweight="bold")
-        ax.plot([L - 1.3 * s, L + 1.3 * s], [-0.42, -0.42], color=NOIR, lw=1)
-    else:
-        ax.add_patch(Rectangle((-0.03 * L, -0.6), 0.03 * L, 1.2, fc="white", ec=NOIR, hatch="////"))
-        ax.text(-0.015 * L, -0.8, "A", ha="center", fontweight="bold")
+    s = 0.03 * L
+    for ap in appuis:
+        xa = ap.x
+        if ap.type == ENCASTREMENT:
+            if xa <= 1e-9 or xa >= L - 1e-9:
+                x0 = -0.03 * L if xa <= 1e-9 else L
+                ax.add_patch(Rectangle((x0, -0.6), 0.03 * L, 1.2, fc="white", ec=NOIR, hatch="////"))
+            else:
+                ax.add_patch(Rectangle((xa - 0.6 * s, -0.55), 1.2 * s, 0.5, fc="white", ec=NOIR, hatch="////"))
+            ax.text(xa, -0.82, ap.nom, ha="center", fontweight="bold")
+            continue
+        ax.fill([xa, xa - s, xa + s], [-0.05, -0.33, -0.33], fc="white", ec=NOIR, lw=1.2)
+        if ap.type == APPUI_SIMPLE:
+            ax.plot([xa - 0.55 * s, xa + 0.55 * s], [-0.385, -0.385], "o", ms=4.5, mfc="white", mec=NOIR, mew=1)
+            ax.plot([xa - 1.4 * s, xa + 1.4 * s], [-0.45, -0.45], color=NOIR, lw=1)
+        else:
+            ax.add_patch(Rectangle((xa - 1.4 * s, -0.45), 2.8 * s, 0.12, fc="white", ec=NOIR, lw=0.8, hatch="////"))
+        ax.text(xa, -0.68, ap.nom, ha="center", fontweight="bold")
     qmax = max([abs(c.q) for c in reparties] + [1e-9])
     for c in reparties:
         hq = 0.25 + 0.35 * abs(c.q) / qmax

@@ -337,7 +337,7 @@ def conserver_saisies():
     lorsque l'on change de page."""
     for k in list(st.session_state.keys()):
         if (k in CLES_PROJET or k.startswith("inclure_")
-                or (k.startswith(PREFIXES_SAISIE) and k not in NON_CONSERVES)):
+                or (k.startswith(PREFIXES_SAISIE) and k not in NON_CONSERVES and not k.startswith("p_app_"))):
             st.session_state[k] = st.session_state[k]
 
 
